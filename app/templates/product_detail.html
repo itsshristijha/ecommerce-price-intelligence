@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ product.name }} — Price Intelligence</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <a href="/" class="back-link">&larr; Dashboard</a>
+        <h1>{{ product.name }}</h1>
+        <p class="subtitle">Source: {{ product.source }} | SKU: {{ product.sku or 'N/A' }} | Category: {{ product.category or 'N/A' }}</p>
+    </header>
+
+    <main>
+        <section class="stats-row">
+            {% if prices %}
+            <div class="stat-card">
+                <span class="stat-value">{{ "%.2f"|format(prices[-1].price) }}</span>
+                <span class="stat-label">Current Price ({{ prices[-1].currency }})</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ "%.2f"|format(prices|map(attribute='price')|min) }}</span>
+                <span class="stat-label">Lowest Price</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ "%.2f"|format(prices|map(attribute='price')|max) }}</span>
+                <span class="stat-label">Highest Price</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ prices|length }}</span>
+                <span class="stat-label">Price Records</span>
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="chart-section">
+            <h2>Price History</h2>
+            <canvas id="priceChart" width="800" height="300"></canvas>
+        </section>
+
+        <section class="products-section">
+            <h2>All Price Records</h2>
+            <table class="products-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Price</th>
+                        <th>Currency</th>
+                        <th>Availability</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in prices|reverse %}
+                    <tr>
+                        <td>{{ p.scraped_at.strftime('%Y-%m-%d %H:%M') if p.scraped_at else '—' }}</td>
+                        <td class="price">{{ "%.2f"|format(p.price) }}</td>
+                        <td>{{ p.currency }}</td>
+                        <td>{{ p.availability or '—' }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
+
+        <div class="product-meta">
+            <a href="{{ product.url }}" target="_blank" rel="noopener">View Original Product Page &rarr;</a>
+        </div>
+    </main>
+
+    <footer>
+        <p>Price Intelligence Scraper &mdash; Educational Project</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script>
+    const prices = {{ prices|map(attribute='price')|list|tojson }};
+    const dates = {{ prices|map(attribute='scraped_at')|list|map('string')|list|tojson }};
+
+    if (prices.length > 0) {
+        new Chart(document.getElementById('priceChart'), {
+            type: 'line',
+            data: {
+                labels: dates.map(d => new Date(d).toLocaleDateString()),
+                datasets: [{
+                    label: 'Price',
+                    data: prices,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    fill: true,
+                    tension: 0.3,
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { beginAtZero: false }
+                }
+            }
+        });
+    }
+    </script>
+</body>
+</html>

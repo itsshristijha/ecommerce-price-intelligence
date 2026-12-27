@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Price Intelligence Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header>
+        <h1>Price Intelligence Dashboard</h1>
+        <p class="subtitle">E-Commerce Price Tracking &amp; Analysis</p>
+    </header>
+
+    <main>
+        <section class="stats-row">
+            <div class="stat-card">
+                <span class="stat-value">{{ total_products }}</span>
+                <span class="stat-label">Products Tracked</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-value">{{ total_prices }}</span>
+                <span class="stat-label">Price Records</span>
+            </div>
+            <div class="stat-card action-card">
+                <button onclick="triggerScrape()" id="scrape-btn">Run Scraper Now</button>
+                <span class="stat-label" id="scrape-status">Click to fetch latest prices</span>
+            </div>
+        </section>
+
+        <section class="products-section">
+            <h2>Tracked Products</h2>
+            {% if products %}
+            <div class="products-table-wrap">
+                <table class="products-table">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>Source</th>
+                            <th>Category</th>
+                            <th>Current Price</th>
+                            <th>Availability</th>
+                            <th>History</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in products %}
+                        <tr>
+                            <td>
+                                <a href="/product/{{ item.product.id }}" class="product-link">
+                                    {{ item.product.name[:60] }}{% if item.product.name|length > 60 %}...{% endif %}
+                                </a>
+                            </td>
+                            <td><span class="badge">{{ item.product.source }}</span></td>
+                            <td>{{ item.product.category or '—' }}</td>
+                            <td class="price">
+                                {% if item.price %}
+                                    {{ item.price.currency }} {{ "%.2f"|format(item.price.price) }}
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                            <td>{{ item.price.availability[:20] if item.price and item.price.availability else '—' }}</td>
+                            <td>
+                                <a href="/product/{{ item.product.id }}">{{ item.price_count }} records</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <p>No products tracked yet. Click <strong>Run Scraper Now</strong> to start collecting data.</p>
+            </div>
+            {% endif %}
+        </section>
+    </main>
+
+    <footer>
+        <p>Price Intelligence Scraper &mdash; Educational Project</p>
+        <p>API: <a href="/docs">/docs</a> | <a href="/api/stats">/api/stats</a> | <a href="/api/products">/api/products</a></p>
+    </footer>
+
+    <script>
+    async function triggerScrape() {
+        const btn = document.getElementById('scrape-btn');
+        const status = document.getElementById('scrape-status');
+        btn.disabled = true;
+        btn.textContent = 'Scraping...';
+        status.textContent = 'Fetching prices from sources...';
+
+        try {
+            const resp = await fetch('/api/scrape', { method: 'POST' });
+            const data = await resp.json();
+            status.textContent = `Done! ${data.stats.valid} products, ${data.stats.new_prices} new prices`;
+            setTimeout(() => location.reload(), 1500);
+        } catch (e) {
+            status.textContent = 'Error: ' + e.message;
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Run Scraper Now';
+        }
+    }
+    </script>
+</body>
+</html>
